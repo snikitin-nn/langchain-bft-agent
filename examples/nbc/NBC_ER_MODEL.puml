@@ -1,0 +1,151 @@
+@startuml NBC_ER_MODEL
+' ER-модель раздела «График» приложения НБЦ (уровень HLD).
+' Нотация IE (crow's foot): PK - первичный ключ, FK - внешний ключ, UQ - уникальный.
+' Модель проверена на PostgreSQL 17: DDL, наполнение и запросы лежат рядом.
+
+title ER-модель раздела «График» - логическая модель данных
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam entity {
+  BackgroundColor #FDFDFD
+  BorderColor #4A6FA5
+  HeaderBackgroundColor #DCE6F2
+}
+
+entity "participant\nУчастник" as participant {
+  * id : uuid <<PK>>
+  --
+  * full_name : text
+  * email : text <<UQ>>
+  phone : text
+  * status : text
+  * created_at : timestamptz
+}
+
+entity "role\nРоль" as role {
+  * code : text <<PK>>
+  --
+  * name : text
+}
+
+entity "participant_role\nРоль участника" as participant_role {
+  * participant_id : uuid <<PK,FK>>
+  * role_code : text <<PK,FK>>
+  --
+  * granted_at : timestamptz
+}
+
+entity "ministry\nСлужение" as ministry {
+  * id : uuid <<PK>>
+  --
+  * code : text <<UQ>>
+  * name : text
+  * coordinator_id : uuid <<FK>>
+  responsible_id : uuid <<FK>>
+  * is_active : boolean
+  * created_at : timestamptz
+}
+
+entity "ministry_task\nЗадача служения" as ministry_task {
+  * id : uuid <<PK>>
+  --
+  * ministry_id : uuid <<FK>>
+  * code : text
+  * name : text
+}
+
+entity "ministry_member\nУчастник служения" as ministry_member {
+  * ministry_id : uuid <<PK,FK>>
+  * participant_id : uuid <<PK,FK>>
+  --
+  * joined_at : timestamptz
+  left_at : timestamptz
+}
+
+entity "shift\nСмена" as shift {
+  * id : uuid <<PK>>
+  --
+  * task_id : uuid <<FK>>
+  * starts_at : timestamptz
+  * ends_at : timestamptz
+  * status : shift_status
+  confirmed_at : timestamptz
+  * created_by : uuid <<FK>>
+  * created_at : timestamptz
+}
+
+entity "shift_assignment\nНазначение на смену" as shift_assignment {
+  * id : uuid <<PK>>
+  --
+  * shift_id : uuid <<FK>>
+  * participant_id : uuid <<FK>>
+  assigned_by : uuid <<FK>>
+  * assigned_at : timestamptz
+  released_at : timestamptz
+  release_reason : text
+}
+
+entity "notification\nУведомление" as notification {
+  * id : uuid <<PK>>
+  --
+  * shift_id : uuid <<FK>>
+  * participant_id : uuid <<FK>>
+  * channel : text
+  * template_code : text
+  * escalation_level : smallint
+  * status : text
+  * created_at : timestamptz
+  sent_at : timestamptz
+  delivered_at : timestamptz
+}
+
+entity "event_log\nЖурнал событий графика" as event_log {
+  * id : bigint <<PK>>
+  --
+  occurred_at : timestamptz
+  participant_id : uuid <<FK>>
+  * event_type : text
+  * entity_type : text
+  * entity_id : uuid
+  * payload : jsonb
+}
+
+' Связи. Метка - роль связи в терминах БФТ.
+participant ||--o{ participant_role
+role ||--o{ participant_role
+
+participant ||--o{ ministry : "координатор"
+participant ||--o{ ministry : "ответственный"
+
+ministry ||--o{ ministry_task
+ministry ||--o{ ministry_member
+participant ||--o{ ministry_member
+
+ministry_task ||--o{ shift
+shift ||--o{ shift_assignment
+participant ||--o{ shift_assignment
+
+shift ||--o{ notification
+participant ||--o{ notification
+
+participant ||--o{ event_log : "действие"
+
+note bottom of event_log
+  Полиморфная ссылка: entity_type + entity_id.
+  Внешний ключ не ставится осознанно:
+  журнал пишется по смене, служению и участнику.
+end note
+
+note right of shift_assignment
+  Текущий исполнитель смены:
+
+  released_at IS NULL
+
+  Поддержано частичным уникальным
+  индексом на shift_id.
+end note
+
+@enduml
