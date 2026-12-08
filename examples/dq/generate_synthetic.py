@@ -115,8 +115,12 @@ def main() -> int:
     shifts = []
     for i in range(1, N_SHIFTS + 1):
         task = tasks[RNG.randrange(N_TASKS)]
+        status = RNG.choice(["planned", "confirmed", "confirmed", "confirmed", "vacant", "cancelled"])
+        # Запланированные смены по умолчанию ставятся в будущее: если раскидать их
+        # наугад, проверка «planned в прошлом» ловит генератор, а не внедрённый дефект.
+        days = RNG.randint(1, 60) if status == "planned" else RNG.randint(-45, 60)
         start = now + timedelta(
-            days=RNG.randint(-45, 60),
+            days=days,
             hours=RNG.choice([8, 10, 12, 17]),
             minutes=RNG.randint(0, 59),
             seconds=RNG.randint(0, 59),
@@ -127,7 +131,7 @@ def main() -> int:
             "task": task["id"],
             "starts": start,
             "ends": start + duration,
-            "status": RNG.choice(["planned", "confirmed", "confirmed", "confirmed", "vacant", "cancelled"]),
+            "status": status,
             "confirmed_at": None,
             "created_by": participants[RNG.randrange(N_PARTICIPANTS)]["id"],
         })
@@ -219,7 +223,7 @@ def main() -> int:
 
     # дефект: смены в прошлом со статусом planned
     past_planned = 40
-    candidates = [s for s in shifts if s["starts"] < now and s["status"] == "planned"]
+    candidates = [s for s in shifts if s["status"] == "planned"]
     for shift in candidates[:past_planned]:
         shift["starts"] = now - timedelta(days=RNG.randint(1, 20))
         shift["ends"] = shift["starts"] + timedelta(hours=3)
@@ -246,7 +250,9 @@ def main() -> int:
     # дефект: дубли «задача + время начала»
     duplicate_slots = 8
     base_id = N_SHIFTS
-    pool_shifts = [s for s in shifts if s["status"] != "cancelled"]
+    # копии берём только из смен, которые не внедрены как «planned в прошлом»,
+    # иначе копия добавит ещё одно такое же нарушение
+    pool_shifts = [s for s in shifts if s["status"] in ("confirmed", "vacant")]
     for offset, shift in enumerate(RNG.sample(pool_shifts, duplicate_slots), start=1):
         twin = dict(shift)
         twin["id"] = uid("d", base_id + offset)
@@ -284,8 +290,8 @@ def main() -> int:
             "task": base["task"],
             "starts": clash_start,
             "ends": clash_end,
-            "status": "planned",
-            "confirmed_at": None,
+            "status": "confirmed",
+            "confirmed_at": clash_start - timedelta(hours=2),
             "created_by": participants[0]["id"],
         }
         shifts.append(clash)

@@ -13,6 +13,7 @@ import re
 import subprocess
 from pathlib import Path
 
+import pandas as pd
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
@@ -107,6 +108,8 @@ def parse_results() -> dict[str, list[tuple[str, int]]]:
 def main() -> int:
     truth = json.loads((HERE / "ground_truth.json").read_text(encoding="utf-8"))
     counts = parse_results()
+    metrics = pd.read_csv(HERE / "dq_results.csv")
+    found_total = int(metrics["value"].sum())
 
     # данные для графиков
     nulls = query("""
@@ -168,7 +171,10 @@ def main() -> int:
         "",
         "Набор сгенерирован с намеренными дефектами, поэтому известен ожидаемый результат:",
         "можно считать не только «сколько нашли», но и «сколько внедрили». Всего внедрено",
-        f"{sum(truth['injected_defects'].values())} нарушений {len(truth['injected_defects'])} классов.",
+        f"{sum(truth['injected_defects'].values())} нарушений {len(truth['injected_defects'])} классов,",
+        f"проверки нашли {found_total}: {sum(truth['injected_defects'].values())} внедрённых,",
+        "остальное - совпадения, где разные дефекты попали в одну строку или один класс",
+        "затронул несколько записей.",
         "",
         "## Результаты по группам",
         "",
