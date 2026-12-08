@@ -1,0 +1,38 @@
+{
+  "seed": 20261207,
+  "generated_at": "2026-12-07T12:00:00+03:00",
+  "counts": {
+    "participant": 300,
+    "ministry": 12,
+    "ministry_task": 60,
+    "ministry_member": 265,
+    "shift": 1523,
+    "shift_assignment": 1026,
+    "notification": 2000,
+    "event_log": 3010
+  },
+  "injected_defects": {
+    "participant.phone IS NULL": 20,
+    "дубли email без учёта регистра": 6,
+    "ministry.responsible_id IS NULL": 2,
+    "служение без участников": 1,
+    "planned без исполнителя": 30,
+    "vacant с исполнителем": 20,
+    "cancelled с исполнителем": 12,
+    "исполнитель вне справочника служения": 18,
+    "planned в прошлом": 40,
+    "длительность больше 12 часов": 12,
+    "длительность меньше 30 минут": 9,
+    "смена дальше года вперёд": 5,
+    "дубли task_id + starts_at": 8,
+    "пересекающиеся смены участника": 15,
+    "inactive с назначением": 5,
+    "sent без sent_at": 25,
+    "failed без повтора": 20,
+    "событие о несуществующей смене": 10
+  },
+  "prevented_by_schema": [
+    "confirmed без confirmed_at - ограничение shift_confirmed_at_ck",
+    "два действующих назначения на смену - индекс shift_one_assignee_uq"
+  ]
+}
